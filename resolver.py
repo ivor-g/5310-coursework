@@ -207,17 +207,27 @@ def resolve_iteratively(name: str, qtype: int, root: str, timeout: float = 2.0,
     With TRACE, print each query and referral step.
     """
     responses = []
+    
+    if trace:
+        print(f"querying: server: {root}, name: {name}, type: {qtype}") 
+
     response = query(root, name, qtype, timeout)
     ip = response.additional[0].value
     responses.append(response)
 
     while not responses[len(responses) - 1].answers:
+        if trace:
+            print(f"querying: server: {ip}, name: {name}, type: {qtype}") 
+
         response = query(ip, name, qtype, timeout)
 
         if not response:
             raise DNSError("no response from server")
 
         ip = response.additional[0].value
+
+        if trace:
+            print(f"referred to: server: {ip}") 
 
         try:
             socket.inet_aton(ip)
