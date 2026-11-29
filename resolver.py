@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Student starter code: implement an iterative DNS resolver."""
 from __future__ import annotations
 
@@ -24,7 +23,7 @@ def fqdn(name: str) -> str:
 
 def encode_name(name: str) -> bytes:
     """Encode an uncompressed QNAME. Provided as a starting point."""
-    labels = name.rstrip(".").split('.')
+    labels = name.rstrip(".").split(".")
     serialisation = bytearray()
 
     for label in labels:
@@ -60,7 +59,7 @@ def decode_name(packet: bytes, offset: int) -> tuple[str, int]:
     while length - 1 != 0:
         if name[0] >> 6 == 0x3:
             name = resolve_name_compression(packet, offset)
-            labels.append(name[:-1]) # get rid of extra . at end of name
+            labels.append(name[:-1])  # get rid of extra . at end of name
             offset += 1
             break
         label = name[1:length].decode("ascii")
@@ -113,7 +112,7 @@ def get_response(sock: socket, data: bytes, server: str) -> bytes:
             except socket.timeout:
                 print(f"timeout on try: {i}")
             if response: return response
-    raise DNSError(f"server response not received after retries")
+    raise DNSError("server response not received after retries")
 
 def query(server: str, name: str, qtype: int, timeout: float, ident: int = -1) -> DNSMessage:
     """Send ONE query for NAME and QTYPE to SERVER and return the parsed reply.
@@ -207,6 +206,12 @@ def resolve_iteratively(name: str, qtype: int, root: str, timeout: float = 2.0,
     Follow referrals using glue A records. Handle timeouts and NXDOMAIN/NODATA responses. Return the list of final answer DNSRecord objects.
     With TRACE, print each query and referral step.
     """
+
+    response = query(root, name, qtype, timeout)
+    for answer in response.answers:
+        if answer.type == QTYPE["A"]:
+            print(f"this is the answers value {answer.value}")
+    
     raise NotImplementedError
 
 
