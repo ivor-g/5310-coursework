@@ -100,10 +100,10 @@ def query_server(msg: DNSMessage, timeout: float, server: str) -> bytes:
     data = make_query(msg)
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         sock.settimeout(timeout)
-        response = get_response(sock)
+        response = get_response(sock, data, server)
         return response
 
-def get_response(sock) -> response: bytes: 
+def get_response(sock: socket, data: bytes, server: str) -> bytes:
     for i in range(3):
         if sock.gettimeout != 0:
             sock.sendto(data, (server, 53))
