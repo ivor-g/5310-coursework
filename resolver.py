@@ -100,17 +100,20 @@ def query_server(msg: DNSMessage, timeout: float, server: str) -> bytes:
     data = make_query(msg)
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         sock.settimeout(timeout)
-        for i in range(3):
-            if sock.gettimeout != 0:
-                sock.sendto(data, (server, 53))
-                try:
-                    response, _ = sock.recvfrom(4096)
-                except socket.timeout:
-                    print(f"timeout on try: {i}")
-                if response: return response
+        response = get_response(sock)
+        return response
 
-        raise DNSError(f"server response not received after retries")
-
+def get_response(sock) -> response: bytes: 
+    for i in range(3):
+        if sock.gettimeout != 0:
+            sock.sendto(data, (server, 53))
+            response = None
+            try:
+                response, _ = sock.recvfrom(4096)
+            except socket.timeout:
+                print(f"timeout on try: {i}")
+            if response: return response
+    raise DNSError(f"server response not received after retries")
 
 def query(server: str, name: str, qtype: int, timeout: float, ident: int = -1) -> DNSMessage:
     """Send ONE query for NAME and QTYPE to SERVER and return the parsed reply.
