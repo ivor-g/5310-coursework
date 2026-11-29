@@ -209,6 +209,7 @@ def resolve_iteratively(name: str, qtype: int, root: str, timeout: float = 2.0,
     responses = []
     response = query(root, name, qtype, timeout)
     ip = response.additional[0].value
+    responses.append(response)
 
     while not responses[len(responses) - 1].answers:
         response = query(ip, name, qtype, timeout)
