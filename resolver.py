@@ -206,14 +206,23 @@ def resolve_iteratively(name: str, qtype: int, root: str, timeout: float = 2.0,
     Follow referrals using glue A records. Handle timeouts and NXDOMAIN/NODATA responses. Return the list of final answer DNSRecord objects.
     With TRACE, print each query and referral step.
     """
-
     responses = []
     ip = root
 
-    while len(responses[len(responses)].answers) == 0:
-        responses.append(query(ip, name, qtype, timeout))
-        print(responses[0])
-        ip = responses[0].additional[0].value
+    while not responses[len(responses) - 1].answers:
+        response = query(ip, name, qtype, timeout)
+
+        if not response:
+            raise DNSError("no response from server")
+
+        ip = response.additional[0].value
+
+        try:
+            socket.inet_aton(ip)
+        except socket.error:
+            DNSError("server returned an invalid ip or no ip")
+
+        responses.append(response)
 
     return responses
 
