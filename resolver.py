@@ -207,13 +207,15 @@ def resolve_iteratively(name: str, qtype: int, root: str, timeout: float = 2.0,
     With TRACE, print each query and referral step.
     """
 
-    response = query(root, name, qtype, timeout)
-    for answer in response.answers:
-        if answer.type == QTYPE["A"]:
-            print(f"this is the answers value {answer.value}")
-    
-    raise NotImplementedError
+    responses = []
+    ip = root
 
+    while len(responses[len(responses)].answers) == 0:
+        responses.append(query(ip, name, qtype, timeout))
+        print(responses[0])
+        ip = responses[0].additional[0].value
+
+    return responses
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
