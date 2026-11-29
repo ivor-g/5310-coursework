@@ -207,7 +207,8 @@ def resolve_iteratively(name: str, qtype: int, root: str, timeout: float = 2.0,
     With TRACE, print each query and referral step.
     """
     responses = []
-    ip = root
+    response = query(root, name, qtype, timeout)
+    ip = response.additional[0].value
 
     while not responses[len(responses) - 1].answers:
         response = query(ip, name, qtype, timeout)
