@@ -137,6 +137,8 @@ def parse_response(packet: bytes, expected_id: int) -> DNSMessage:
     header = packet[:12]
 
     response_id, flags, QDCount, ANCount, NSCount, ARCount = struct.unpack("!HHHHHH", header)
+    
+    handle_flags(flags)
 
     if response_id != expected_id:
         raise DNSError("Expected ID did not match response ID")
@@ -159,6 +161,10 @@ def parse_response(packet: bytes, expected_id: int) -> DNSMessage:
     msg = DNSMessage(response_id, flags, questions, answers, authorities, additionals)
 
     return msg
+
+def handle_flags(flags: int):
+    if flags&0x0003 == 0x3:
+        raise DNSError("queried name does not exist")
 
 def get_records(packet: bytes, count: int, offset: int) -> tuple[list, int]:
     items = []
