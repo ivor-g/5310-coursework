@@ -99,9 +99,14 @@ def query_server(msg: DNSMessage, timeout: float, server: str) -> bytes:
     """Send one UDP query to SERVER and return the raw response bytes."""
     data = make_query(msg)
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        sock.sendto(data, (server, 53))
-        response, _ = sock.recvfrom(4096)
-    return response
+        sock.settimeout(timeout)
+        for i in range(3):
+            if sock.gettimeout != 0:
+                sock.sendto(data, (server, 53))
+                response, _ = sock.recvfrom(4096)
+                if response: return response
+
+        raise DNSError(f"server response not received after retries")
 
 
 def query(server: str, name: str, qtype: int, timeout: float, ident: int = -1) -> DNSMessage:
@@ -172,8 +177,10 @@ def get_records(packet: bytes, count: int, offset: int) -> tuple[list, int]:
             priority = int.from_bytes(data[:2])
             server, _ = decode_name(packet, offset + 2)
             RData = priority, server
-        else:
+        elif AType == QTYPE["TXT"]:
             RData = data.decode("ascii")
+        else:
+            raise DNSError("unsupported record type")
 
         item = DNSRecord(name, AType, RData, AClass, ttl)
         items.append(item)
