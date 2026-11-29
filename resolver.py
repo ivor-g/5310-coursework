@@ -103,7 +103,10 @@ def query_server(msg: DNSMessage, timeout: float, server: str) -> bytes:
         for i in range(3):
             if sock.gettimeout != 0:
                 sock.sendto(data, (server, 53))
-                response, _ = sock.recvfrom(4096)
+                try:
+                    response, _ = sock.recvfrom(4096)
+                except socket.timeout:
+                    print(f"timeout on try: {i}")
                 if response: return response
 
         raise DNSError(f"server response not received after retries")
