@@ -221,9 +221,10 @@ def resolve_iteratively(name: str, qtype: int, root: str, timeout: float = 2.0,
 
     response = query(root, name, qtype, timeout)
     ip = response.additional[0].value
-    sname = response.additional[0].name
+    rname = response.additional[0].name
+    rtype = response.additional[0].type
     if trace:
-        print(f"referred to: server: {ip}, name: {sname}") 
+        print(f"referred to: server: {ip}, name: {rname}, type: {rtype}") 
     responses.append(response)
 
     while not responses[len(responses) - 1].answers:
@@ -235,9 +236,10 @@ def resolve_iteratively(name: str, qtype: int, root: str, timeout: float = 2.0,
             raise DNSError("no response from server")
 
         ip = response.additional[0].value
-        sname = response.additional[0].name
+        rname = response.additional[0].name
+        rtype = response.additional[0].type
         if trace:
-            print(f"referred to: server: {ip}, name: {sname}") 
+            print(f"referred to: server: {ip}, name: {rname}, type: {rtype}") 
 
         try:
             socket.inet_aton(ip)
