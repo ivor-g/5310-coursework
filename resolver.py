@@ -168,8 +168,16 @@ def parse_response(packet: bytes, expected_id: int) -> DNSMessage:
     return msg
 
 def handle_flags(flags: int):
+    if flags&0x0001 == 0x1:
+        raise DNSError("format error: name server unable to interpret query")
+    if flags&0x0002 == 0x2:
+        raise DNSError("server failure: name server unable to process query due to problem with the name server")
     if flags&0x0003 == 0x3:
-        raise DNSError("queried name does not exist")
+        raise DNSError("name error: queried name does not exist")
+    if flags&0x0004 == 0x4:
+        raise DNSError("query type not implemented by name server")
+    if flags&0x0005 == 0x5:
+        raise DNSError("operation refused due to policy reasons")
 
 def get_records(packet: bytes, count: int, offset: int) -> tuple[list, int]:
     items = []
@@ -213,19 +221,19 @@ def resolve_iteratively(name: str, qtype: int, root: str, timeout: float = 2.0,
 
     response = query(root, name, qtype, timeout)
     ip = response.additional[0].value
+    if trace:
+        print(f"referred to: server: {ip}") 
     responses.append(response)
 
     while not responses[len(responses) - 1].answers:
         if trace:
             print(f"querying: server: {ip}, name: {name}, type: {qtype}") 
-
         response = query(ip, name, qtype, timeout)
 
         if not response:
             raise DNSError("no response from server")
 
         ip = response.additional[0].value
-
         if trace:
             print(f"referred to: server: {ip}") 
 
