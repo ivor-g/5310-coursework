@@ -199,7 +199,7 @@ def get_records(packet: bytes, count: int, offset: int) -> tuple[list, int]:
         elif AType == QTYPE["TXT"]:
             RData = data.decode("ascii")
         else:
-            raise DNSError("unsupported record type")
+            RData = str(data)
 
         item = DNSRecord(name, AType, RData, AClass, ttl)
         items.append(item)
@@ -221,8 +221,9 @@ def resolve_iteratively(name: str, qtype: int, root: str, timeout: float = 2.0,
 
     response = query(root, name, qtype, timeout)
     ip = response.additional[0].value
+    sname = response.additional[0].name
     if trace:
-        print(f"referred to: server: {ip}") 
+        print(f"referred to: server: {ip}, name: {sname}") 
     responses.append(response)
 
     while not responses[len(responses) - 1].answers:
@@ -234,8 +235,9 @@ def resolve_iteratively(name: str, qtype: int, root: str, timeout: float = 2.0,
             raise DNSError("no response from server")
 
         ip = response.additional[0].value
+        sname = response.additional[0].name
         if trace:
-            print(f"referred to: server: {ip}") 
+            print(f"referred to: server: {ip}, name: {sname}") 
 
         try:
             socket.inet_aton(ip)
