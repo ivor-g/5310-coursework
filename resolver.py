@@ -235,16 +235,16 @@ def resolve_iteratively(name: str, qtype: int, root: str, timeout: float = 2.0,
         if not response:
             raise DNSError("no response from server")
 
-        try:
-            socket.inet_aton(response.additional[0].value)
-        except socket.error:
-            DNSError("server returned an invalid ip or no ip")
         ip = response.additional[0].value
         rname = response.additional[0].name
         rtype = response.additional[0].type
         if trace:
             print(f"referred to: server: {ip}, name: {rname}, type: {rtype}") 
 
+        try:
+            socket.inet_aton(ip)
+        except socket.error:
+            DNSError("server returned an invalid ip or no ip")
 
         responses.append(response)
 
