@@ -24,74 +24,78 @@ def fqdn(name: str) -> str:
 
 def encode_name(name: str) -> bytes:
     """Encode an uncompressed QNAME. Provided as a starting point."""
-    labels = name.rstrip(".").split(".")
+    labels = name.rstrip(".").split(".") # remove end . and split up into labelsc
     serialisation = bytearray()
 
     for label in labels:
         raw = label.encode("ascii")
         length = len(raw)
 
-        if length > 63:
+        if length > 63: # labels can't be over 63 bytes long
             raise DNSError(f"label too long: {label}")
 
+        # add length of label and label to final name
         serialisation.append(length)
         serialisation += raw
 
-    serialisation.append(0)
+    serialisation.append(0) # append trailing 0 to show where name ends
 
-    return bytes(serialisation)
+    return bytes(serialisation) # convert from bytearray to bytes
 
 def decode_name(packet: bytes, offset: int) -> tuple[str, int]:
     """Decode a QNAME from PACKET starting at OFFSET.
 
     Return the decoded name and the offset of the next byte after the name.
     """
-    name = packet[offset:]
+    name = packet[offset:] # extract just the name from the packet
 
-    if not name:
+    if not name: # if offset == packet length no data will be in name
         raise DNSError("offset reached end of packet")
 
-    if name[0] >> 6 == 0x3:
+    if name[0] >> 6 == 0x3: # if first 2 bits are 11 then label is a pointer
         return resolve_name_compression(packet, offset), offset + 2
 
-    length = int(name[0]) + 1
+    length = int(name[0]) + 1 # + 1 because i want label + number to be included in the slice
     labels = []
 
-    while length - 1 != 0:
-        if name[0] >> 6 == 0x3:
+    while length - 1 != 0: # end of name when length == 0
+        if name[0] >> 6 == 0x3: # check for pointer
             name = resolve_name_compression(packet, offset)
-            labels.append(name[:-1])  # get rid of extra . at end of name
+            labels.append(name[:-1])  # -1 to get rid of extra . at end of name
             offset += 1
-            break
+            break # there won't be any labels after a pointer
         label = name[1:length].decode("ascii")
         labels.append(label)
         name = name[length:]
         offset += length
         length = int(name[0]) + 1
 
+    # add . between each label and trailing .
     domain = ".".join(labels)
     domain += "."
 
-    return domain, offset + 1
+    return domain, offset + 1 # +1 because it wasn't iterated to account for the 0 at the end
 
 def resolve_name_compression(packet: bytes, offset: int) -> str:
+    """returns the labels from where the pointer points to in the packet"""
     name = packet[offset:]
-    pointer = int.from_bytes(name[:2])&0x3fff
+    pointer = int.from_bytes(name[:2])&0x3fff # mask removes the first 2 11 bits
 
-    if pointer >= offset:
+    if pointer >= offset: # make sure pointer isn't pointer somewhere further into the packet or the same name (infinite loop)
         raise DNSError("Pointer is pointing to same address or larger")
     
-    name, _ = decode_name(packet, pointer)
+    name, _ = decode_name(packet, pointer) # get the name from the pointer
     return name
 
 def make_query(msg: DNSMessage) -> bytes:
     """Build a standard UDP DNS query with recursion disabled."""
+    # encode the message header data into bytes in format specified ! = network bit endian, H = unsigned short
     header = struct.pack("!HHHHHH", msg.ident & 0xFFFF, msg.flags & 0xFFFF,
                          len(msg.questions), 0, 0, 0)
     body = b""
     for question in msg.questions:
         qname = encode_name(question.name)
-        body += qname + struct.pack("!HH", question.type, question.cls)
+        body += qname + struct.pack("!HH", question.type, question.cls) # encode question into bytes from message data
     return header + body
 
 
@@ -104,6 +108,7 @@ def query_server(msg: DNSMessage, timeout: float, server: str) -> bytes:
         return response
 
 def get_response(sock: socket, data: bytes, server: str) -> bytes:
+    """retry mechanism for receiving the packet from the server"""
     for i in range(3):
         if sock.gettimeout != 0:
             sock.sendto(data, (server, 53))
@@ -140,35 +145,42 @@ def parse_response(packet: bytes, expected_id: int) -> DNSMessage:
     containing answer, authority, and additional records. Use the supplied
     DNSMessage, DNSQuestion, and DNSRecord classes from dns_model.py.
     """
-    header = packet[:12]
+    header = packet[:12] # isolate the header from the rest of the packet for data extraction
 
+    # get the header data into separate variables as ints in format specified
     response_id, flags, QDCount, ANCount, NSCount, ARCount = struct.unpack("!HHHHHH", header)
     
+    # check for errors
     handle_flags(flags)
 
+    # make sure ids match
     if response_id != expected_id:
         raise DNSError("Expected ID did not match response ID")
 
     questions = []
-    offset = 12
+    offset = 12 # header is 12 bytes
 
 
+    # get questions
     for i in range(QDCount):
         name, offset = decode_name(packet, offset)
-        QType, QClass = struct.unpack("!HH", packet[offset : offset + 4])
-        question = DNSQuestion(name, QType, QClass)
+        QType, QClass = struct.unpack("!HH", packet[offset : offset + 4]) # get question type and class from packet bytes
+        question = DNSQuestion(name, QType, QClass) # put data into question object
         questions.append(question)
-        offset += 4
+        offset += 4 # each question is 4 bytes
 
+    # get the answers, authorites and additionals from the packet
     answers, offset = get_records(packet, ANCount, offset)
     authorities, offset = get_records(packet, NSCount, offset)
     additionals, offset = get_records(packet, ARCount, offset)
 
+    # put packet into DNSMessage object
     msg = DNSMessage(response_id, flags, questions, answers, authorities, additionals)
 
     return msg
 
 def handle_flags(flags: int):
+    """check for errors reported in the packet headers flags"""
     if flags&0x1 == 0x1:
         raise DNSError("format error: name server unable to interpret query")
     if flags&0x2 == 0x2:
@@ -181,14 +193,16 @@ def handle_flags(flags: int):
         raise DNSError("operation refused due to policy reasons")
 
 def get_records(packet: bytes, count: int, offset: int) -> tuple[list, int]:
+    """get resource records from the packet and return them as a list and the new offset"""
     items = []
 
     for i in range(count):
         name, offset = decode_name(packet, offset)
-        AType, AClass, ttl, RDLength = struct.unpack("!HHLH", packet[offset : offset + 10])
+        AType, AClass, ttl, RDLength = struct.unpack("!HHLH", packet[offset : offset + 10]) # resource record data from bytes to ints
         offset += 10
-        data = packet[offset : offset + RDLength]
+        data = packet[offset : offset + RDLength] # isolate the RR data from the packet
 
+        # format the data according to the record type
         if AType == QTYPE["NS"] or AType == QTYPE["CNAME"]:
             RData, _ = decode_name(packet, offset)
         elif AType == QTYPE["A"]:
@@ -200,8 +214,9 @@ def get_records(packet: bytes, count: int, offset: int) -> tuple[list, int]:
         elif AType == QTYPE["TXT"]:
             RData = data.decode("ascii")
         else:
-            RData = data
+            RData = data # if the type is unknown, return the data unmodified 
 
+        # make DNSRecord object from data
         item = DNSRecord(name, AType, RData, AClass, ttl)
         items.append(item)
         offset += + RDLength
@@ -216,37 +231,48 @@ def resolve_iteratively(name: str, qtype: int, root: str, timeout: float = 2.0,
     With TRACE, print each query and referral step.
     """
     responses = []
-    
+
+    # if trace, print what is being queried
     if trace:
         print(f"querying: server: {root}, name: {name}, type: {qtype}") 
 
+    # get response from the server
     response = query(root, name, qtype, timeout)
     responses.append(response)
 
+    # if no answer, query the next server
     while not responses[len(responses) - 1].answers:
-        ip = get_ip(response)
+        ip = get_ip(response) # get ip of next server
         rname = response.additional[0].name
         rtype = response.additional[0].type
+        # if trace, print the referral data
         if trace:
             print(f"referred to: server: {ip}, name: {rname}, type: {rtype}") 
+        # if trace, print what is being queried
         if trace:
             print(f"querying: server: {ip}, name: {name}, type: {qtype}") 
-        response = query(ip, name, qtype, timeout)
 
+        # query next server
+        response = query(ip, name, qtype, timeout)
         if not response:
             raise DNSError("no response from server")
-
         responses.append(response)
 
     return responses
 
 def get_ip(msg: DNSMessage) -> str:
+    """
+    gets next server ip from the response and check that it is a valid ip 
+    and matches the nameserver reported in the authority section
+    """
     ns = []
 
+    # get nameserver to test against additional section ip name
     for record in msg.authority:
         if record.type == QTYPE["NS"]:
             ns.append(record)
 
+    # if no nameserver referral returned
     if not ns:
         raise DNSError("no referral nameserver found")
 
@@ -254,15 +280,18 @@ def get_ip(msg: DNSMessage) -> str:
 
     A = []
 
+    # get the ip address from the additional section if it matches the correct nameserver
     for record in msg.additional:
         if record.type == QTYPE["A"] and fqdn(record.name) == fqdn(nameserver):
             A.append(record)
 
+    # if there are no ip addresses that match the criteria
     if not A:
         raise DNSError("no glue found for referral")
 
     ip = A[0].value
 
+    # check that it is a valid ip address
     try:
         socket.inet_aton(ip)
     except socket.error:
