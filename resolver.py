@@ -199,7 +199,7 @@ def get_records(packet: bytes, count: int, offset: int) -> tuple[list, int]:
         elif AType == QTYPE["TXT"]:
             RData = data.decode("ascii")
         else:
-            raise DNSError("record type not supported")
+            RData = data
 
         item = DNSRecord(name, AType, RData, AClass, ttl)
         items.append(item)
