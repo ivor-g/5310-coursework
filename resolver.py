@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Generator
 import random
 import socket
 import struct
@@ -220,7 +221,7 @@ def resolve_iteratively(name: str, qtype: int, root: str, timeout: float = 2.0,
         print(f"querying: server: {root}, name: {name}, type: {qtype}") 
 
     response = query(root, name, qtype, timeout)
-    ip = response.additional[0].value
+    ip = get_ip(response)
     rname = response.additional[0].name
     rtype = response.additional[0].type
     if trace:
@@ -235,20 +236,45 @@ def resolve_iteratively(name: str, qtype: int, root: str, timeout: float = 2.0,
         if not response:
             raise DNSError("no response from server")
 
-        ip = response.additional[0].value
+        ip = get_ip(response)
         rname = response.additional[0].name
         rtype = response.additional[0].type
         if trace:
             print(f"referred to: server: {ip}, name: {rname}, type: {rtype}") 
 
-        try:
-            socket.inet_aton(ip)
-        except socket.error:
-            DNSError("server returned an invalid ip or no ip")
-
         responses.append(response)
 
     return responses
+
+def get_ip(msg: DNSMessage) -> str:
+    ns = []
+
+    for record in msg.authority:
+        if record.type == QTYPE["NS"]:
+            ns.append(record)
+
+    if not ns:
+        DNSError("no referral nameserver")
+
+    nameserver = ns[0].value
+
+    A = []
+
+    for record in msg.additional:
+        if record.type == QTYPE["A"] and fqdn(record.name) == fqdn(nameserver):
+            A.append(record)
+
+    if not A:
+        DNSError("no glue found for referral")
+
+    ip = A[0].value
+
+    try:
+        socket.inet_aton(ip)
+    except socket.error:
+        DNSError(f"server returned an invalid ip or no ip for nameserver {nameserver}")
+
+    return ip
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
