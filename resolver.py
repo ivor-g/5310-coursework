@@ -221,28 +221,21 @@ def resolve_iteratively(name: str, qtype: int, root: str, timeout: float = 2.0,
         print(f"querying: server: {root}, name: {name}, type: {qtype}") 
 
     response = query(root, name, qtype, timeout)
-    ip = get_ip(response)
-    rname = response.additional[0].name
-    rtype = response.additional[0].type
-    if trace:
-        print(f"referred to: server: {ip}, name: {rname}, type: {rtype}") 
-    responses.append(response)
 
     while not responses[len(responses) - 1].answers:
+        ip = get_ip(response)
+        rname = response.additional[0].name
+        rtype = response.additional[0].type
+        if trace:
+            print(f"referred to: server: {ip}, name: {rname}, type: {rtype}") 
+        responses.append(response)
+
         if trace:
             print(f"querying: server: {ip}, name: {name}, type: {qtype}") 
         response = query(ip, name, qtype, timeout)
 
         if not response:
             raise DNSError("no response from server")
-
-        ip = get_ip(response)
-        rname = response.additional[0].name
-        rtype = response.additional[0].type
-        if trace:
-            print(f"referred to: server: {ip}, name: {rname}, type: {rtype}") 
-
-        responses.append(response)
 
     return responses
 
@@ -254,7 +247,7 @@ def get_ip(msg: DNSMessage) -> str:
             ns.append(record)
 
     if not ns:
-        raise DNSError("no referral nameserver")
+        raise DNSError("no referral nameserver found")
 
     nameserver = ns[0].value
 
