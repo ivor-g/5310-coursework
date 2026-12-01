@@ -254,7 +254,7 @@ def get_ip(msg: DNSMessage) -> str:
             ns.append(record)
 
     if not ns:
-        DNSError("no referral nameserver")
+        raise DNSError("no referral nameserver")
 
     nameserver = ns[0].value
 
@@ -265,14 +265,14 @@ def get_ip(msg: DNSMessage) -> str:
             A.append(record)
 
     if not A:
-        DNSError("no glue found for referral")
+        raise DNSError("no glue found for referral")
 
     ip = A[0].value
 
     try:
         socket.inet_aton(ip)
     except socket.error:
-        DNSError(f"server returned an invalid ip or no ip for nameserver {nameserver}")
+        raise DNSError(f"server returned an invalid ip or no ip for nameserver {nameserver}")
 
     return ip
 
