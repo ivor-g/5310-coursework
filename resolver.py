@@ -247,6 +247,15 @@ def resolve_iteratively(name: str, qtype: int, root: str, timeout: float = 2.0,
 
     # if no answer, query the next server
     while not responses[len(responses) - 1].answers:
+        # if there are no ns records in the response then it is an empty answer
+        ns = []
+        for record in response.authority:
+            if record.type == QTYPE["NS"]:
+                ns.append(record)
+                break;
+        if not ns:
+            return []
+
         referral = get_ip(response) # get ip of next server
         ip = referral.value
         rname = referral.name
@@ -297,11 +306,13 @@ def get_ip(msg: DNSMessage) -> DNSRecord:
 
     valid_referrals = []
 
+    # see if any nameservers match with an ip
     for nameserver in ns:
         for referral in A:
             if fqdn(nameserver.value) == (referral.name):
                 valid_referrals.append(referral)
     
+    # if no matches are found
     if not valid_referrals:
         raise DNSError("no nameservers match an ip")
 
@@ -316,6 +327,7 @@ def get_ip(msg: DNSMessage) -> DNSRecord:
         except socket.error:
             print(f"referral for {referral.name} has invalid ip: {referral.value}")
 
+    # if there are no valid ip addresses then raise error
     if not final_referral:
         raise DNSError("no valid glue found")
 
