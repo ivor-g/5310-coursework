@@ -110,7 +110,7 @@ def query_server(msg: DNSMessage, timeout: float, server: str) -> bytes:
 def get_response(sock: socket, data: bytes, server: str) -> bytes:
     """retry mechanism for receiving the packet from the server"""
     for i in range(3):
-        if sock.gettimeout != 0:
+        if sock.gettimeout() != 0:
             sock.sendto(data, (server, 53))
             response = None
             try:
@@ -308,12 +308,12 @@ def get_ip(msg: DNSMessage) -> DNSRecord:
         # check that it is a valid ip address
         try:
             socket.inet_aton(referral.value)
-            final_referral = referral.value
+            final_referral = referral
             break;
         except socket.error:
             print(f"referral for {referral.name} has invalid ip: {referral.value}")
 
-    if not ip:
+    if not final_referral:
         raise DNSError("no valid glue found")
 
     return final_referral
