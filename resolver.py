@@ -213,6 +213,7 @@ def get_records(packet: bytes, count: int, offset: int) -> tuple[list, int]:
             server, _ = decode_name(packet, offset + 2)
             RData = priority, server
         elif AType == QTYPE["TXT"]:
+            data = data[1:] # first byte is length data that my implementation doesn't need
             RData = data.decode("ascii")
         else:
             RData = data # if the type is unknown, return the data unmodified 
@@ -259,6 +260,9 @@ def resolve_iteratively(name: str, qtype: int, root: str, timeout: float = 2.0,
             raise DNSError("no response from server")
         responses.append(response)
 
+    records = []
+    for response in responses:
+        records.append(response.answers)
     return responses
 
 def get_ip(msg: DNSMessage) -> str:
