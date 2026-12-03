@@ -110,14 +110,13 @@ def query_server(msg: DNSMessage, timeout: float, server: str) -> bytes:
 def get_response(sock: socket, data: bytes, server: str) -> bytes:
     """retry mechanism for receiving the packet from the server"""
     for i in range(3):
-        if sock.gettimeout() != 0:
-            sock.sendto(data, (server, 53))
-            response = None
-            try:
-                response, _ = sock.recvfrom(4096)
-            except socket.timeout:
-                print(f"timeout on try: {i}")
-            if response: return response
+        sock.sendto(data, (server, 53))
+        response = None
+        try:
+            response, _ = sock.recvfrom(4096)
+        except socket.timeout:
+            print(f"timeout on try: {i}")
+        if response: return response
     raise DNSError("server response not received after retries")
 
 def query(server: str, name: str, qtype: int, timeout: float, ident: int = -1) -> DNSMessage:
