@@ -288,7 +288,7 @@ def get_ip(msg: DNSMessage) -> DNSRecord:
 
     # get the ip address from the additional section if it matches the correct nameserver
     for record in msg.additional:
-        if record.type == QTYPE["A"] and fqdn(record.name) == fqdn(nameserver):
+        if record.type == QTYPE["A"]:
             A.append(record)
 
     # if there are no ip addresses found
