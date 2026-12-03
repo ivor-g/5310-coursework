@@ -182,16 +182,19 @@ def parse_response(packet: bytes, expected_id: int) -> DNSMessage:
 def handle_flags(flags: int):
     """check for errors reported in the packet headers flags"""
     rcode = flags&0x000f
-    if rcode&0x1 == 0x1:
-        raise DNSError("format error: name server unable to interpret query")
-    if rcode&0x2 == 0x2:
-        raise DNSError("server failure: name server unable to process query due to problem with the name server")
-    if rcode&0x3 == 0x3:
-        raise DNSError("name error: queried name does not exist")
-    if rcode&0x4 == 0x4:
-        raise DNSError("query type not implemented by name server")
-    if rcode&0x5 == 0x5:
-        raise DNSError("operation refused due to policy reasons")
+    errors = {
+        1: "format error: name server unable to interpret query",
+        2: "server failure: name server unable to process query",
+        3: "name error: queried name does not exist",
+        4: "query type not implemented by name server",
+        5: "operation refused due to policy reasons"
+    }
+
+    if rcode in errors:
+        raise DNSError(errors[rcode])
+
+    if rcode != 0:
+        raise DNSError(f"DNS error: response code {rcode}")
 
 def get_records(packet: bytes, count: int, offset: int) -> tuple[list, int]:
     """get resource records from the packet and return them as a list and the new offset"""
