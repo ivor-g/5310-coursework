@@ -244,12 +244,12 @@ def resolve_iteratively(name: str, qtype: int, root: str, timeout: float = 2.0,
 
     # if no answer, query the next server
     while not responses[len(responses) - 1].answers:
-        ip = get_ip(response) # get ip of next server
-        rname = response.additional[0].name
-        rtype = response.additional[0].type
+        referral = get_ip(response) # get ip of next server
+        ip = referral.value
+        rname = referral.name
         # if trace, print the referral data
         if trace:
-            print(f"referred to: server: {ip}, name: {rname}, type: {rtype}") 
+            print(f"referred to: server: {ip}, name: {rname}") 
         # if trace, print what is being queried
         if trace:
             print(f"querying: server: {ip}, name: {name}, type: {qtype}") 
@@ -263,7 +263,7 @@ def resolve_iteratively(name: str, qtype: int, root: str, timeout: float = 2.0,
     answer = response.answers
     return answer
 
-def get_ip(msg: DNSMessage) -> str:
+def get_ip(msg: DNSMessage) -> DNSRecord:
     """
     gets next server ip from the response and check that it is a valid ip 
     and matches the nameserver reported in the authority section
@@ -302,13 +302,13 @@ def get_ip(msg: DNSMessage) -> str:
     if not valid_referrals:
         raise DNSError("no nameservers match an ip")
 
-    ip = ""
+    final_referral = DNSRecord
 
     for referral in valid_referrals:
         # check that it is a valid ip address
         try:
             socket.inet_aton(referral.value)
-            ip = referral.value
+            final_referral = referral.value
             break;
         except socket.error:
             print(f"referral for {referral.name} has invalid ip: {referral.value}")
@@ -316,7 +316,7 @@ def get_ip(msg: DNSMessage) -> str:
     if not ip:
         raise DNSError("no valid glue found")
 
-    return ip
+    return final_referral
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
