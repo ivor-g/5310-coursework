@@ -305,7 +305,7 @@ def get_ip(msg: DNSMessage) -> DNSRecord:
     if not valid_referrals:
         raise DNSError("no nameservers match an ip")
 
-    final_referral = DNSRecord
+    final_referral = None
 
     for referral in valid_referrals:
         # check that it is a valid ip address
