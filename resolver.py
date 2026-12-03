@@ -299,7 +299,7 @@ def get_ip(msg: DNSMessage) -> DNSRecord:
 
     for nameserver in ns:
         for referral in A:
-            if nameserver.value == referral.name:
+            if fqdn(nameserver.value) == (referral.name):
                 valid_referrals.append(referral)
     
     if not valid_referrals:
