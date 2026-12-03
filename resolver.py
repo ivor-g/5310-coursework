@@ -260,10 +260,8 @@ def resolve_iteratively(name: str, qtype: int, root: str, timeout: float = 2.0,
             raise DNSError("no response from server")
         responses.append(response)
 
-    records = []
-    for response in responses:
-        records.append(response.answers)
-    return responses
+    answer = response.answers
+    return answer
 
 def get_ip(msg: DNSMessage) -> str:
     """
@@ -290,17 +288,33 @@ def get_ip(msg: DNSMessage) -> str:
         if record.type == QTYPE["A"] and fqdn(record.name) == fqdn(nameserver):
             A.append(record)
 
-    # if there are no ip addresses that match the criteria
+    # if there are no ip addresses found
     if not A:
         raise DNSError("no glue found for referral")
 
-    ip = A[0].value
+    valid_referrals = []
 
-    # check that it is a valid ip address
-    try:
-        socket.inet_aton(ip)
-    except socket.error:
-        raise DNSError(f"server returned an invalid ip or no ip for nameserver {nameserver}")
+    for nameserver in ns:
+        for referral in A:
+            if nameserver.value == referral.name:
+                valid_referrals.append(referral)
+    
+    if not valid_referrals:
+        raise DNSError("no nameservers match an ip")
+
+    ip = ""
+
+    for referral in valid_referrals:
+        # check that it is a valid ip address
+        try:
+            socket.inet_aton(referral.value)
+            ip = referral.value
+            break;
+        except socket.error:
+            print(f"referral for {referral.name} has invalid ip: {referral.value}")
+
+    if not ip:
+        raise DNSError("no valid glue found")
 
     return ip
 
