@@ -309,7 +309,7 @@ def get_ip(msg: DNSMessage) -> DNSRecord:
     # see if any nameservers match with an ip
     for nameserver in ns:
         for referral in A:
-            if fqdn(nameserver.value) == (referral.name):
+            if fqdn(nameserver.value) == fqdn(referral.name):
                 valid_referrals.append(referral)
     
     # if no matches are found
